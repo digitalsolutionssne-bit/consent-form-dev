@@ -7,6 +7,7 @@ import { VersionSync } from './version-check.js';
 import { LiveSync } from './live-sync.js';
 import { routeNow } from './router.js';
 import { checkAndShowChangelogOnUpdate, openChangelogModal } from './changelog.js';
+import { initPwa } from './pwa.js';
 
 function hasOpenModal() {
   return Boolean(document.querySelector('#modal-root > div'));
@@ -21,6 +22,7 @@ function isUserTyping() {
 async function bootstrap() {
   if (typeof window.__cfMarkBooted === 'function') window.__cfMarkBooted();
   initThemeToggle();
+  initPwa();
   VersionSync.init();
 
   const cfg = getConsentConfig();

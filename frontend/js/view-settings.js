@@ -11,6 +11,7 @@ import {
   showToast
 } from './ui.js';
 import { openChangelogModal } from './changelog.js';
+import { isAppInstalled, triggerInstallFlow } from './pwa.js';
 
 export async function renderSettingsView(container) {
   container.innerHTML = `<div class="p-10 text-center text-xs text-slate-400">Loading...</div>`;
@@ -242,6 +243,16 @@ export async function renderSettingsView(container) {
             <div class="break-all">2° ${escapeHtml(cfg.SECONDARY_URL || '—')}</div>
           </div>
           <div class="flex flex-wrap gap-2 pt-1">
+            ${isAppInstalled() ? `
+              <span class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-emerald-100/80 dark:bg-emerald-950/60 border border-emerald-200 dark:border-emerald-800 text-emerald-700 dark:text-emerald-300 font-bold">
+                ● App Installed
+              </span>
+            ` : `
+              <button id="btn-install-app-settings" type="button"
+                class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold">
+                ${icon('download', 'w-3.5 h-3.5')} Install App
+              </button>
+            `}
             <button id="btn-open-changelog-settings" type="button"
               class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-200 dark:border-emerald-800 text-emerald-700 dark:text-emerald-300 font-bold hover:bg-emerald-100 dark:hover:bg-emerald-950">
               ${icon('sparkles', 'w-3.5 h-3.5')} What's New &amp; Guides
@@ -361,6 +372,10 @@ export async function renderSettingsView(container) {
     } else {
       showToast(r.error || 'Could not save message', 'error');
     }
+  });
+
+  document.getElementById('btn-install-app-settings')?.addEventListener('click', () => {
+    triggerInstallFlow();
   });
 
   document.getElementById('btn-open-changelog-settings')?.addEventListener('click', () => {

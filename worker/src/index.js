@@ -2662,6 +2662,9 @@ async function handleProxyRequest(request, env) {
         url.pathname.startsWith('/css/') ||
         url.pathname.startsWith('/assets/') ||
         url.pathname.startsWith('/media/') ||
+        url.pathname.startsWith('/icons/') ||
+        url.pathname === '/manifest.webmanifest' ||
+        url.pathname === '/sw.js' ||
         url.pathname === '/changelog.json' ||
         url.pathname === '/version.json' ||
         url.pathname === '/backend/config.js';
@@ -2669,6 +2672,13 @@ async function handleProxyRequest(request, env) {
         const headers = new Headers(upstream.headers);
         headers.set('X-Consent-Backend', 'ai-studio');
         headers.set('X-Consent-Env', env.APP_ENV || 'Dev');
+        if (url.pathname === '/sw.js') {
+          headers.set('Cache-Control', 'no-cache');
+          headers.set('Service-Worker-Allowed', '/');
+        } else if (url.pathname === '/manifest.webmanifest') {
+          headers.set('Content-Type', 'application/manifest+json; charset=utf-8');
+          headers.set('Cache-Control', 'no-cache');
+        }
         return new Response(upstream.body, { status: upstream.status, headers });
       }
       // Record failure & fall through immediately to GitHub Pages
@@ -2694,6 +2704,13 @@ async function handleProxyRequest(request, env) {
   const headers = new Headers(ghRes.headers);
   headers.set('X-Consent-Backend', 'github-pages-failover');
   headers.set('X-Consent-Env', env.APP_ENV || 'Dev');
+  if (url.pathname === '/sw.js') {
+    headers.set('Cache-Control', 'no-cache');
+    headers.set('Service-Worker-Allowed', '/');
+  } else if (url.pathname === '/manifest.webmanifest') {
+    headers.set('Content-Type', 'application/manifest+json; charset=utf-8');
+    headers.set('Cache-Control', 'no-cache');
+  }
   headers.delete('content-security-policy');
   return new Response(ghRes.body, { status: ghRes.status, headers });
 }

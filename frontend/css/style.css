@@ -165,6 +165,17 @@ input[type="datetime-local"]::-webkit-calendar-picker-indicator:hover {
   opacity: 1;
 }
 
+/* Safe-area inset support for installed standalone PWAs on notched phones/tablets */
+#mobile-nav {
+  padding-bottom: max(0.375rem, env(safe-area-inset-bottom));
+}
+
+@media (display-mode: standalone) {
+  body {
+    padding-top: env(safe-area-inset-top);
+  }
+}
+
 /* Custom thin scrollbars */
 ::-webkit-scrollbar { width: 6px; height: 6px; }
 ::-webkit-scrollbar-thumb { background: rgba(100, 116, 139, 0.35); border-radius: 9999px; }

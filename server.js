@@ -351,7 +351,13 @@ app.get('/backend/config.js', (_req, res) => {
 app.use(express.static(path.join(__dirname, 'frontend'), {
   index: 'index.html',
   setHeaders(res, filePath) {
-    if (filePath.endsWith('.html') || filePath.endsWith('config.js') || filePath.endsWith('version.json') || filePath.endsWith('changelog.json')) {
+    if (filePath.endsWith('sw.js')) {
+      res.setHeader('Cache-Control', 'no-cache');
+      res.setHeader('Service-Worker-Allowed', '/');
+    } else if (filePath.endsWith('.webmanifest')) {
+      res.setHeader('Content-Type', 'application/manifest+json; charset=utf-8');
+      res.setHeader('Cache-Control', 'no-cache');
+    } else if (filePath.endsWith('.html') || filePath.endsWith('config.js') || filePath.endsWith('version.json') || filePath.endsWith('changelog.json')) {
       res.setHeader('Cache-Control', 'no-store');
     } else {
       res.setHeader('Cache-Control', 'public, max-age=300');

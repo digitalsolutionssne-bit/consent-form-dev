@@ -1,6 +1,18 @@
 {
-  "latestVersion": "2026.12.31-5",
+  "latestVersion": "2027.01.02-1",
   "releases": [
+    {
+      "version": "2027.01.02-1",
+      "date": "2 Jan 2027",
+      "headline": "Install Consent Form Platform on Any Phone, Tablet, or Computer",
+      "intro": "You can now install the app right onto your Home Screen or Desktop for quick 1-tap full-screen access.",
+      "items": [
+        {
+          "title": "Installable App for All Devices (iPhone, iPad, Android, Mac, Windows & Chromebook)",
+          "summary": "Tap the new Install icon in the top bar (or Install App under Settings) to add Consent Form Platform to your device. On Android and computers using Chrome or Edge, installation starts in one tap; on iPhone, iPad, and Mac Safari, a simple step-by-step guide walks you through adding it to your Home Screen or Dock."
+        }
+      ]
+    },
     {
       "version": "2026.12.31-5",
       "date": "31 Dec 2026",
