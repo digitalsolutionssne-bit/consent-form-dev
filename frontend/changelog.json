@@ -13,7 +13,12 @@
         },
         {
           "title": "All Submitted Forms Count as Completed + Filter by Response",
-          "summary": "Every caregiver who submits a form is now marked Completed (and Failed only tracks actual delivery issues). Use the new 'Filter by Response' dropdowns above each form's table to quickly filter who answered Going / Not Going or Acknowledged."
+          "summary": "Every caregiver who submits a form is now marked Completed (and Failed only tracks actual delivery issues). Use the new 'Filter by Response' dropdowns above each form's table to quickly filter who answered Going / Not Going or Acknowledged.",
+          "video": {
+            "desktop": "./media/changelog/v2027-01-03-ack-filter-desktop.mp4",
+            "mobile": "./media/changelog/v2027-01-03-ack-filter-mobile.mp4",
+            "caption": "Creating a 1-question Acknowledgement (FYI) form and filtering responses on the dashboard"
+          }
         }
       ]
     },
