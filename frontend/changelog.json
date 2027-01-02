@@ -9,7 +9,12 @@
       "items": [
         {
           "title": "Installable App for All Devices (iPhone, iPad, Android, Mac, Windows & Chromebook)",
-          "summary": "Tap the new Install icon in the top bar (or Install App under Settings) to add Consent Form Platform to your device. On Android and computers using Chrome or Edge, installation starts in one tap; on iPhone, iPad, and Mac Safari, a simple step-by-step guide walks you through adding it to your Home Screen or Dock."
+          "summary": "Tap the new Install icon in the top bar (or Install App under Settings) to add Consent Form Platform to your device. On Android and computers using Chrome or Edge, installation starts in one tap; on iPhone, iPad, and Mac Safari, a simple step-by-step guide walks you through adding it to your Home Screen or Dock.",
+          "video": {
+            "desktop": "./media/changelog/v2027-01-02-install-desktop.mp4",
+            "mobile": "./media/changelog/v2027-01-02-install-mobile.mp4",
+            "caption": "Installing Consent Form Platform from the top bar or Settings"
+          }
         }
       ]
     },
