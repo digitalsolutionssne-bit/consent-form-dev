@@ -875,6 +875,8 @@ export async function renderFormAnalytics(container, formId) {
   let statusFilter = 'all';
   let searchQuery = '';
   let chartFilter = null;
+  let responseFilters = []; // [{ qid, value }]
+  let selectedFilterQid = '';
   let sortCol = null;
   let sortDir = null;
   let customizeMode = false;
@@ -887,15 +889,15 @@ export async function renderFormAnalytics(container, formId) {
   const getKpiMetrics = () => ({
     all: funnel.total,
     pending: funnel.queued + funnel.sent + funnel.delivered + funnel.read + funnel.in_progress,
-    completed: funnel.completed,
-    failed: funnel.declined + funnel.failed,
+    completed: funnel.completed + funnel.declined,
+    failed: funnel.failed,
     alerts: funnel.alerts
   });
   const initKpis = getKpiMetrics();
 
   const STATUS_RANK = {
     completed: 1,
-    declined: 2,
+    declined: 1,
     awaiting_confirmation: 3,
     in_progress: 4,
     read: 5,
@@ -1012,7 +1014,7 @@ export async function renderFormAnalytics(container, formId) {
         ['all', 'Total', initKpis.all, 'text-slate-900 dark:text-white'],
         ['pending', 'Pending', initKpis.pending, 'text-sky-600 dark:text-sky-400'],
         ['completed', 'Completed', initKpis.completed, 'text-emerald-600 dark:text-emerald-400'],
-        ['failed', 'Declined / Failed', initKpis.failed, 'text-rose-600 dark:text-rose-400'],
+        ['failed', 'Failed', initKpis.failed, 'text-rose-600 dark:text-rose-400'],
         ['alerts', 'Alerts', initKpis.alerts, 'text-amber-600 dark:text-amber-400']
       ].map(([fKey, lbl, val, cls]) => `
         <button type="button" data-kpi-filter="${fKey}" title="Filter table by ${lbl}"
@@ -1028,23 +1030,38 @@ export async function renderFormAnalytics(container, formId) {
 
     <!-- Sortable Student Matrix -->
     <div class="rounded-2xl bg-white dark:bg-neutral-950 border border-slate-200/80 dark:border-neutral-800 overflow-hidden">
-      <div class="p-3.5 sm:p-4 border-b border-slate-200 dark:border-neutral-800 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
-        <div class="flex flex-wrap items-center gap-2">
-          <div class="flex flex-wrap items-center gap-1.5 text-[11px] font-bold" id="status-filter-pills">
-            ${[
-              ['all', 'All'],
-              ['completed', 'Done'],
-              ['pending', 'Pending'],
-              ['failed', 'Failed'],
-              ['alerts', 'Alerts']
-            ].map(([k, lbl]) => `
-              <button type="button" data-filter="${k}" class="px-3 py-1.5 rounded-lg ${k === 'all' ? 'bg-emerald-600 text-white' : 'bg-slate-100 dark:bg-neutral-900 text-slate-600 dark:text-neutral-300'}">${lbl}</button>
-            `).join('')}
+      <div class="p-3.5 sm:p-4 border-b border-slate-200 dark:border-neutral-800 space-y-2.5">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+          <div class="flex flex-wrap items-center gap-2">
+            <div class="flex flex-wrap items-center gap-1.5 text-[11px] font-bold" id="status-filter-pills">
+              ${[
+                ['all', 'All'],
+                ['completed', 'Completed'],
+                ['pending', 'Pending'],
+                ['failed', 'Failed'],
+                ['alerts', 'Alerts']
+              ].map(([k, lbl]) => `
+                <button type="button" data-filter="${k}" class="px-3 py-1.5 rounded-lg ${k === 'all' ? 'bg-emerald-600 text-white' : 'bg-slate-100 dark:bg-neutral-900 text-slate-600 dark:text-neutral-300'}">${lbl}</button>
+              `).join('')}
+            </div>
+            <span id="filtered-row-count" class="text-[11px] font-bold text-slate-400"></span>
           </div>
+          <input id="session-search" type="search" placeholder="Search responses..." aria-label="Search responses"
+            class="px-3 py-2 rounded-xl border border-slate-200 dark:border-neutral-700 bg-slate-50 dark:bg-black text-xs w-full sm:w-56 focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+        </div>
+
+        <!-- Filter by Specific Question Response -->
+        <div id="response-filter-bar" class="flex flex-wrap items-center gap-2 pt-1 text-xs">
+          <span class="text-[10px] font-extrabold uppercase tracking-wider text-slate-400 shrink-0">Filter by Response:</span>
+          <select id="resp-filter-q" aria-label="Filter by question"
+            class="px-2.5 py-1.5 rounded-xl border border-slate-200 dark:border-neutral-700 bg-slate-50 dark:bg-black text-xs font-semibold max-w-full sm:max-w-[240px]">
+          </select>
+          <select id="resp-filter-val" aria-label="Filter by answer" disabled
+            class="px-2.5 py-1.5 rounded-xl border border-slate-200 dark:border-neutral-700 bg-slate-50 dark:bg-black text-xs font-semibold disabled:opacity-50 max-w-full sm:max-w-[240px]">
+            <option value="">Select answer…</option>
+          </select>
           <div id="active-filter-chips" class="flex flex-wrap items-center gap-1.5"></div>
         </div>
-        <input id="session-search" type="search" placeholder="Search responses..." aria-label="Search responses"
-          class="px-3 py-2 rounded-xl border border-slate-200 dark:border-neutral-700 bg-slate-50 dark:bg-black text-xs w-full sm:w-56 focus:outline-none focus:ring-2 focus:ring-emerald-500" />
       </div>
 
       <div class="overflow-x-auto">
@@ -1127,10 +1144,64 @@ export async function renderFormAnalytics(container, formId) {
     });
   }
 
+  function getAnswerOptionsForQuestion(qid) {
+    const q = qById.get(qid);
+    const counts = new Map();
+    if (q && Array.isArray(q.options)) {
+      q.options.forEach((opt) => {
+        const lbl = String(opt.label || opt).trim();
+        if (lbl && !counts.has(lbl)) counts.set(lbl, 0);
+      });
+    } else if (q && q.type === 'acknowledgement') {
+      counts.set('Yes - I Acknowledge', 0);
+    }
+    for (const s of sessions) {
+      const ans = getAnswerText(s, qid) || 'Unanswered';
+      counts.set(ans, (counts.get(ans) || 0) + 1);
+    }
+    return [...counts.entries()].map(([val, cnt]) => ({ value: val, count: cnt }));
+  }
+
+  function renderResponseFilterControls() {
+    const qSel = document.getElementById('resp-filter-q');
+    const vSel = document.getElementById('resp-filter-val');
+    const bar = document.getElementById('response-filter-bar');
+    if (!qSel || !vSel || !bar) return;
+    if (!questions.length) {
+      bar.classList.add('hidden');
+      return;
+    }
+    bar.classList.remove('hidden');
+    if (selectedFilterQid && !qById.has(selectedFilterQid)) selectedFilterQid = '';
+
+    qSel.innerHTML = `<option value="">Choose question…</option>` + questions.map((q, idx) =>
+      `<option value="${escapeHtml(q.id)}" ${selectedFilterQid === q.id ? 'selected' : ''}>Q${idx + 1}. ${escapeHtml(q.shortLabel || q.prompt || `Question ${idx + 1}`)}</option>`
+    ).join('');
+
+    if (!selectedFilterQid) {
+      vSel.disabled = true;
+      vSel.innerHTML = `<option value="">Select answer…</option>`;
+    } else {
+      const opts = getAnswerOptionsForQuestion(selectedFilterQid);
+      vSel.disabled = false;
+      vSel.innerHTML = `<option value="">Select answer…</option>` + opts.map((o) =>
+        `<option value="${escapeHtml(o.value)}">${escapeHtml(o.value)} (${o.count})</option>`
+      ).join('');
+    }
+  }
+
   function renderActiveChips() {
     const chipsEl = document.getElementById('active-filter-chips');
     if (!chipsEl) return;
     const chips = [];
+    responseFilters.forEach((rf, idx) => {
+      chips.push(`
+        <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-300 dark:border-emerald-800 text-emerald-700 dark:text-emerald-300 text-[10px] font-bold">
+          <span>${escapeHtml(getSortLabel(`q:${rf.qid}`))}: ${escapeHtml(rf.value)}</span>
+          <button type="button" data-remove-resp-filter="${idx}" aria-label="Remove response filter" class="hover:text-emerald-950 dark:hover:text-white">${icon('x', 'w-3 h-3')}</button>
+        </span>
+      `);
+    });
     if (chartFilter) {
       let dimLabel = chartFilter.metric;
       if (chartFilter.metric === 'status') dimLabel = 'Status';
@@ -1153,7 +1224,27 @@ export async function renderFormAnalytics(container, formId) {
         </span>
       `);
     }
+    if (responseFilters.length + (chartFilter ? 1 : 0) >= 2) {
+      chips.push(`
+        <button type="button" data-clear-all-filters class="text-[10px] font-bold text-slate-400 hover:text-rose-500 underline px-1">Clear filters</button>
+      `);
+    }
     chipsEl.innerHTML = chips.join('');
+    chipsEl.querySelectorAll('[data-remove-resp-filter]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const idx = Number(btn.getAttribute('data-remove-resp-filter'));
+        responseFilters.splice(idx, 1);
+        renderActiveChips();
+        renderRows();
+      });
+    });
+    chipsEl.querySelector('[data-clear-all-filters]')?.addEventListener('click', () => {
+      responseFilters = [];
+      chartFilter = null;
+      refreshVizStudio();
+      renderActiveChips();
+      renderRows();
+    });
     chipsEl.querySelector('[data-clear-chart-filter]')?.addEventListener('click', () => {
       chartFilter = null;
       refreshVizStudio();
@@ -1247,8 +1338,15 @@ export async function renderFormAnalytics(container, formId) {
     const filtered = sessions.filter((s) => {
       if (statusFilter === 'alerts' && !s.has_alert_flag) return false;
       else if (statusFilter === 'pending' && !['queued', 'sent', 'delivered', 'read', 'in_progress', 'awaiting_confirmation'].includes(s.status)) return false;
-      else if (statusFilter === 'completed' && s.status !== 'completed') return false;
-      else if (statusFilter === 'failed' && !['failed', 'declined'].includes(s.status)) return false;
+      else if (statusFilter === 'completed' && !['completed', 'declined'].includes(s.status)) return false;
+      else if (statusFilter === 'failed' && s.status !== 'failed') return false;
+
+      if (responseFilters.length) {
+        for (const rf of responseFilters) {
+          const ans = getAnswerText(s, rf.qid) || 'Unanswered';
+          if (ans.toLowerCase() !== String(rf.value).toLowerCase()) return false;
+        }
+      }
 
       if (chartFilter) {
         const { metric, value } = chartFilter;
@@ -1274,6 +1372,12 @@ export async function renderFormAnalytics(container, formId) {
 
     if (sortCol && sortDir) {
       filtered.sort(compareSessions);
+    }
+
+    const countEl = document.getElementById('filtered-row-count');
+    if (countEl) {
+      const hasAnyFilter = statusFilter !== 'all' || Boolean(searchQuery) || Boolean(chartFilter) || responseFilters.length > 0;
+      countEl.textContent = hasAnyFilter ? `Showing ${filtered.length} of ${sessions.length}` : `${sessions.length} total`;
     }
 
     if (!filtered.length) {
@@ -1306,7 +1410,7 @@ export async function renderFormAnalytics(container, formId) {
             </a>
           </td>`;
         }
-        if (q.type === 'consent') {
+        if (q.type === 'consent' || q.type === 'acknowledgement') {
           const declined = lower.includes('no') || lower.includes('decline');
           const cls = declined
             ? 'bg-rose-100 text-rose-700 dark:bg-rose-950/60 dark:text-rose-300'
@@ -1341,7 +1445,7 @@ export async function renderFormAnalytics(container, formId) {
           </td>
           <td class="px-4 py-3 align-top">
             <div class="flex items-center gap-1">
-              ${statusBadge(s.status)}
+              ${statusBadge(s.status === 'declined' ? 'completed' : s.status)}
               ${s.has_alert_flag ? `<span title="${escapeHtml(s.alert_summary)}" class="text-amber-500">${icon('alert', 'w-3.5 h-3.5')}</span>` : ''}
             </div>
             ${s.status === 'failed' && s.error_message ? `<div class="mt-1 text-[11px] text-rose-500 max-w-[220px] whitespace-normal break-words">${escapeHtml(s.error_message)}</div>` : ''}
@@ -1598,6 +1702,7 @@ export async function renderFormAnalytics(container, formId) {
       if (questions.map((q) => `${q.id}:${q.shortLabel}`).join('|') !== prevQKey) {
         renderTableHeader();
       }
+      renderResponseFilterControls();
       refreshVizStudio();
       renderRows();
 
@@ -1625,10 +1730,27 @@ export async function renderFormAnalytics(container, formId) {
   renderStatusControls();
   renderRetryButtonSlot();
   renderTableHeader();
+  renderResponseFilterControls();
   renderActiveChips();
   refreshVizStudio();
   renderRows();
   AppState.silentRefresh = silentRefreshAnalytics;
+
+  document.getElementById('resp-filter-q')?.addEventListener('change', (e) => {
+    selectedFilterQid = e.target.value || '';
+    renderResponseFilterControls();
+  });
+
+  document.getElementById('resp-filter-val')?.addEventListener('change', (e) => {
+    const val = e.target.value;
+    if (!selectedFilterQid || !val) return;
+    const existingIdx = responseFilters.findIndex((rf) => rf.qid === selectedFilterQid);
+    if (existingIdx >= 0) responseFilters[existingIdx] = { qid: selectedFilterQid, value: val };
+    else responseFilters.push({ qid: selectedFilterQid, value: val });
+    e.target.value = '';
+    renderActiveChips();
+    renderRows();
+  });
 
   document.getElementById('btn-banner-reopen')?.addEventListener('click', toggleFormOpenClosed);
 

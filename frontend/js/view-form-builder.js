@@ -252,7 +252,7 @@ export async function renderFormBuilder(container, editFormId = null) {
       <div class="mb-5 p-3.5 rounded-2xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 text-amber-900 dark:text-amber-200 text-xs flex items-start gap-2.5">
         ${icon('alert', 'w-4 h-4 mt-0.5 shrink-0 text-amber-600 dark:text-amber-400')}
         <div class="space-y-1">
-          <div class="font-extrabold">Editing an already-sent form (${existingFunnel.total} session${existingFunnel.total === 1 ? '' : 's'}: ${existingFunnel.completed} completed, ${Math.max(0, existingFunnel.total - existingFunnel.completed - existingFunnel.declined)} pending)</div>
+          <div class="font-extrabold">Editing an already-sent form (${existingFunnel.total} session${existingFunnel.total === 1 ? '' : 's'}: ${existingFunnel.completed + (existingFunnel.declined || 0)} completed, ${Math.max(0, existingFunnel.total - existingFunnel.completed - (existingFunnel.declined || 0))} pending)</div>
           <div class="text-[11px] opacity-90 leading-relaxed">Already-completed responses keep their confirmed answers. Edits apply to newly dispatched and unfinished sessions, and are recorded in the audit log.</div>
         </div>
       </div>
@@ -329,7 +329,17 @@ export async function renderFormBuilder(container, editFormId = null) {
         <!-- Questions -->
         <div class="p-4 sm:p-5 rounded-2xl bg-white dark:bg-neutral-950 border border-slate-200/80 dark:border-neutral-800 space-y-3">
           <div class="flex flex-wrap items-center justify-between gap-2">
-            <span class="text-xs font-extrabold uppercase tracking-wider text-slate-400">Questions (1 at a time)</span>
+            <div class="flex flex-wrap items-center gap-2">
+              <span class="text-xs font-extrabold uppercase tracking-wider text-slate-400">Questions (1 at a time)</span>
+              ${!isEditing ? `
+                <div class="inline-flex rounded-xl bg-slate-100 dark:bg-neutral-900 p-0.5 text-[11px] font-bold" id="form-preset-toggle">
+                  <button type="button" data-preset="consent" title="Standard consent form with Yes/No consent + optional follow-up questions"
+                    class="px-2.5 py-1 rounded-lg bg-white dark:bg-neutral-800 text-emerald-700 dark:text-emerald-300 shadow-xs transition-colors">Consent</button>
+                  <button type="button" data-preset="acknowledgement" title="1-question FYI acknowledgement form with a single 'Yes - I Acknowledge' button (no Decline option)"
+                    class="px-2.5 py-1 rounded-lg text-slate-500 dark:text-neutral-400 hover:text-slate-800 dark:hover:text-white transition-colors">Acknowledgement (FYI)</button>
+                </div>
+              ` : ''}
+            </div>
             <button id="btn-add-q-top" type="button" title="Insert a new question at the top (before Question 1)"
               class="px-3 py-1.5 rounded-full border border-slate-200 dark:border-neutral-700 bg-slate-50 dark:bg-black hover:border-emerald-500 hover:text-emerald-600 dark:hover:text-emerald-400 text-slate-600 dark:text-neutral-300 text-xs font-bold inline-flex items-center gap-1 transition-colors">
               ${icon('plus', 'w-3.5 h-3.5')} Add at Top
@@ -462,6 +472,7 @@ export async function renderFormBuilder(container, editFormId = null) {
     qWrap.innerHTML = draft.questions.map((q, idx) => {
       const priorQs = draft.questions.slice(0, idx);
       const showOpts = ['consent', 'buttons', 'list'].includes(q.type);
+      const isAck = q.type === 'acknowledgement';
       const cond = normalizeShowIf(q.showIf);
       const rules = cond?.rules || [];
       const matchMode = cond?.match || 'all';
@@ -501,7 +512,7 @@ export async function renderFormBuilder(container, editFormId = null) {
           <div class="space-y-2">
             ${rules.map((rule, rIdx) => {
               const targetQ = priorQs.find((pq) => pq.id === rule.questionId) || priorQs[0];
-              const targetOpts = targetQ && ['consent', 'buttons', 'list'].includes(targetQ.type) && Array.isArray(targetQ.options) && targetQ.options.length > 0
+              const targetOpts = targetQ && ['consent', 'acknowledgement', 'buttons', 'list'].includes(targetQ.type) && Array.isArray(targetQ.options) && targetQ.options.length > 0
                 ? targetQ.options.map((o) => String(o.label || o))
                 : [];
               const useOptSelect = targetOpts.length > 0 && (rule.operator === 'equals' || rule.operator === 'not_equals');
@@ -572,6 +583,7 @@ export async function renderFormBuilder(container, editFormId = null) {
             <div class="flex items-center gap-1.5 shrink-0">
               <select data-q-type="${idx}" aria-label="Question type" class="px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-neutral-700 bg-white dark:bg-neutral-950 text-[11px] font-bold">
                 <option value="consent" ${q.type === 'consent' ? 'selected' : ''}>Consent</option>
+                <option value="acknowledgement" ${q.type === 'acknowledgement' ? 'selected' : ''}>Acknowledgement (FYI)</option>
                 <option value="buttons" ${q.type === 'buttons' ? 'selected' : ''}>Buttons</option>
                 <option value="list" ${q.type === 'list' ? 'selected' : ''}>List</option>
                 <option value="text" ${q.type === 'text' ? 'selected' : ''}>Text</option>
@@ -591,7 +603,14 @@ export async function renderFormBuilder(container, editFormId = null) {
           <textarea data-q-prompt="${idx}" rows="2" placeholder="Prompt sent to caregiver..."
             class="w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-neutral-700 bg-white dark:bg-neutral-950 text-xs leading-relaxed">${escapeHtml(q.prompt)}</textarea>
 
-          ${showOpts ? `
+          ${isAck ? `
+            <div class="space-y-1">
+              <input type="text" data-q-ack-btn="${idx}" maxlength="20" value="${escapeHtml((q.options && q.options[0]) || 'Yes - I Acknowledge')}" placeholder="Button label (e.g. Yes - I Acknowledge)"
+                aria-label="Acknowledgement button label"
+                class="w-full px-3 py-2 rounded-lg border border-emerald-300 dark:border-emerald-800 bg-white dark:bg-neutral-950 text-xs font-semibold" />
+              <div class="text-[10px] text-emerald-700 dark:text-emerald-400 font-semibold">Single-button FYI acknowledgement (max 20 chars) — no Decline button.</div>
+            </div>
+          ` : showOpts ? `
             <input type="text" data-q-opts="${idx}" value="${escapeHtml((q.options || []).join(', '))}" placeholder="Options (comma-separated)"
               class="w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-neutral-700 bg-white dark:bg-neutral-950 text-xs" />
           ` : ''}
@@ -775,7 +794,7 @@ export async function renderFormBuilder(container, editFormId = null) {
     function makeDefaultRule(qIdx) {
       const prior = draft.questions[qIdx - 1];
       if (!prior) return null;
-      const firstOpt = ['consent', 'buttons', 'list'].includes(prior.type) && prior.options?.length
+      const firstOpt = ['consent', 'acknowledgement', 'buttons', 'list'].includes(prior.type) && prior.options?.length
         ? String(prior.options[0].label || prior.options[0])
         : '';
       return { questionId: prior.id, operator: 'equals', value: firstOpt };
@@ -783,9 +802,24 @@ export async function renderFormBuilder(container, editFormId = null) {
 
     qWrap.querySelectorAll('[data-q-type]').forEach((el) => el.addEventListener('change', (e) => {
       const i = Number(el.getAttribute('data-q-type'));
-      draft.questions[i].type = e.target.value;
-      if (e.target.value === 'consent' && !draft.questions[i].options.length) draft.questions[i].options = ['Yes - I Consent', 'No - I Decline'];
-      if (e.target.value === 'buttons' && !draft.questions[i].options.length) draft.questions[i].options = ['Yes', 'No'];
+      const nextType = e.target.value;
+      draft.questions[i].type = nextType;
+      if (nextType === 'consent' && (!draft.questions[i].options.length || draft.questions[i].options.length === 1)) {
+        draft.questions[i].options = ['Yes - I Consent', 'No - I Decline'];
+      }
+      if (nextType === 'acknowledgement') {
+        const curOpt = String(draft.questions[i].options?.[0] || '').trim();
+        const isGenericConsent = !curOpt || curOpt.toLowerCase().includes('consent') || curOpt.toLowerCase() === 'yes';
+        draft.questions[i].options = [isGenericConsent ? 'Yes - I Acknowledge' : curOpt.slice(0, 20)];
+        if (!draft.questions[i].shortLabel || draft.questions[i].shortLabel === 'Consent' || /^Q\d+$/.test(draft.questions[i].shortLabel)) {
+          draft.questions[i].shortLabel = 'Acknowledgement';
+        }
+        if (!draft.questions[i].prompt) {
+          draft.questions[i].prompt = 'Please read the notice and tap below to acknowledge.';
+        }
+        draft.questions[i].flagOnValues = [];
+      }
+      if (nextType === 'buttons' && !draft.questions[i].options.length) draft.questions[i].options = ['Yes', 'No'];
       renderQuestions();
       renderPreview();
     }));
@@ -800,6 +834,14 @@ export async function renderFormBuilder(container, editFormId = null) {
       draft.questions[Number(el.getAttribute('data-q-prompt'))].prompt = e.target.value;
       renderPreview();
     }));
+    qWrap.querySelectorAll('[data-q-ack-btn]').forEach((el) => {
+      el.addEventListener('input', (e) => {
+        const lbl = e.target.value.trim().slice(0, 20) || 'Yes - I Acknowledge';
+        draft.questions[Number(el.getAttribute('data-q-ack-btn'))].options = [lbl];
+        renderPreview();
+      });
+      el.addEventListener('change', () => renderQuestions());
+    });
     qWrap.querySelectorAll('[data-q-opts]').forEach((el) => {
       el.addEventListener('input', (e) => {
         draft.questions[Number(el.getAttribute('data-q-opts'))].options = e.target.value.split(',').map((s) => s.trim()).filter(Boolean);
@@ -832,7 +874,7 @@ export async function renderFormBuilder(container, editFormId = null) {
       const priorQs = draft.questions.slice(0, i);
       const nextTarget = priorQs.find((pq) => !usedIds.has(pq.id)) || priorQs[priorQs.length - 1];
       if (!nextTarget) return;
-      const firstOpt = ['consent', 'buttons', 'list'].includes(nextTarget.type) && nextTarget.options?.length
+      const firstOpt = ['consent', 'acknowledgement', 'buttons', 'list'].includes(nextTarget.type) && nextTarget.options?.length
         ? String(nextTarget.options[0].label || nextTarget.options[0])
         : '';
       cond.rules.push({ questionId: nextTarget.id, operator: 'equals', value: firstOpt });
@@ -981,9 +1023,9 @@ export async function renderFormBuilder(container, editFormId = null) {
           ${condBanner}
           <div class="text-[11px] text-slate-500 break-words"><strong>(${previewStep}/${draft.questions.length}) ${escapeHtml(title)}</strong> · Alex Lim</div>
           <p class="leading-relaxed break-words">${escapeHtml(q.prompt || '(Question prompt)')}</p>
-          ${['consent', 'buttons'].includes(q.type) ? `
+          ${['consent', 'acknowledgement', 'buttons'].includes(q.type) ? `
             <div class="pt-2 border-t border-slate-200 dark:border-neutral-700 flex flex-col gap-1.5">
-              ${opts.slice(0, 3).map((o) => `<div class="py-1.5 px-2 text-center rounded-lg bg-slate-50 dark:bg-neutral-900 text-emerald-600 dark:text-emerald-400 font-bold break-words">${escapeHtml(o)}</div>`).join('')}
+              ${(opts.length ? opts : (q.type === 'acknowledgement' ? ['Yes - I Acknowledge'] : [])).slice(0, 3).map((o) => `<div class="py-1.5 px-2 text-center rounded-lg bg-slate-50 dark:bg-neutral-900 text-emerald-600 dark:text-emerald-400 font-bold break-words">${escapeHtml(o)}</div>`).join('')}
             </div>
           ` : `<div class="text-[11px] italic text-slate-400">Caregiver replies (${escapeHtml(q.type)})</div>`}
         </div>
@@ -1096,6 +1138,72 @@ export async function renderFormBuilder(container, editFormId = null) {
       newLabelInput.select();
     }
   }
+
+  document.getElementById('form-preset-toggle')?.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-preset]');
+    if (!b) return;
+    const preset = b.getAttribute('data-preset');
+    document.querySelectorAll('#form-preset-toggle button').forEach((x) => {
+      x.className = x === b
+        ? 'px-2.5 py-1 rounded-lg bg-white dark:bg-neutral-800 text-emerald-700 dark:text-emerald-300 shadow-xs transition-colors'
+        : 'px-2.5 py-1 rounded-lg text-slate-500 dark:text-neutral-400 hover:text-slate-800 dark:hover:text-white transition-colors';
+    });
+    if (preset === 'acknowledgement') {
+      draft.questions = [
+        {
+          id: 'q1',
+          type: 'acknowledgement',
+          shortLabel: 'Acknowledgement',
+          prompt: 'Please read the notice and tap below to acknowledge.',
+          options: ['Yes - I Acknowledge'],
+          flagOnValues: [],
+          showIf: null,
+          showBranch: false
+        }
+      ];
+      previewStep = 1;
+      renderQuestions();
+      renderPreview();
+      showToast('Switched to 1-question Acknowledgement (FYI) template.', 'info', 2200);
+    } else {
+      draft.questions = [
+        {
+          id: 'q1',
+          type: 'consent',
+          shortLabel: 'Consent',
+          prompt: 'Do you give consent for your child to participate in this activity?',
+          options: ['Yes - I Consent', 'No - I Decline'],
+          flagOnValues: ['No - I Decline'],
+          showIf: null,
+          showBranch: false
+        },
+        {
+          id: 'q2',
+          type: 'buttons',
+          shortLabel: 'Allergies / Medical',
+          prompt: 'Does your child have any food allergies or medical conditions we should note?',
+          options: ['No', 'Yes'],
+          flagOnValues: ['Yes'],
+          showIf: { match: 'all', rules: [{ questionId: 'q1', operator: 'equals', value: 'Yes - I Consent' }] },
+          showBranch: true
+        },
+        {
+          id: 'q3',
+          type: 'text',
+          shortLabel: 'Medical Details',
+          prompt: 'Please specify the allergy or medical details so teachers can prepare safely:',
+          options: [],
+          flagIfNonEmpty: true,
+          showIf: { match: 'all', rules: [{ questionId: 'q2', operator: 'equals', value: 'Yes' }] },
+          showBranch: true
+        }
+      ];
+      previewStep = 1;
+      renderQuestions();
+      renderPreview();
+      showToast('Switched to Consent Form template.', 'info', 2200);
+    }
+  });
 
   document.getElementById('btn-add-q-top')?.addEventListener('click', () => {
     insertQuestionAt(0);

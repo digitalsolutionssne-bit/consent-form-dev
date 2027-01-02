@@ -25,8 +25,7 @@ const STATUS_COLORS = {
 };
 
 export function normalizeStatusGroup(status) {
-  if (status === 'completed') return 'Completed';
-  if (status === 'declined') return 'Declined';
+  if (status === 'completed' || status === 'declined') return 'Completed';
   if (status === 'failed') return 'Failed';
   if (status === 'superseded') return 'Superseded';
   if (status === 'in_progress' || status === 'awaiting_confirmation') return 'In Progress';
@@ -44,7 +43,7 @@ export function getAnswerText(session, qId) {
 export function getColorForLabel(label, idx = 0) {
   if (STATUS_COLORS[label]) return STATUS_COLORS[label];
   const low = String(label || '').toLowerCase();
-  if (low.includes('yes - i consent') || low === 'consented' || low === 'clear') return '#10b981';
+  if (low.includes('yes - i consent') || low.includes('acknowledge') || low === 'consented' || low === 'clear') return '#10b981';
   if (low.includes('decline') || low.includes('flagged') || low === 'failed') return '#f43f5e';
   if (low === 'na' || low === 'unanswered') return '#52525b';
   return PALETTE[idx % PALETTE.length];

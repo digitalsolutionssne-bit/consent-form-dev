@@ -1,6 +1,22 @@
 {
-  "latestVersion": "2027.01.02-1",
+  "latestVersion": "2027.01.03-1",
   "releases": [
+    {
+      "version": "2027.01.03-1",
+      "date": "3 Jan 2027",
+      "headline": "1-Question Acknowledgement (FYI) Forms & Filter by Response",
+      "intro": "You can now send single-button FYI acknowledgement forms, every submitted response counts as Completed, and you can filter any form's dashboard by specific answers.",
+      "items": [
+        {
+          "title": "1-Question Acknowledgement (FYI) Forms",
+          "summary": "In the Form Builder, switch to the 'Acknowledgement (FYI)' starter or pick the 'Acknowledgement (FYI)' question type to send a single 'Yes - I Acknowledge' button with no Decline option."
+        },
+        {
+          "title": "All Submitted Forms Count as Completed + Filter by Response",
+          "summary": "Every caregiver who submits a form is now marked Completed (and Failed only tracks actual delivery issues). Use the new 'Filter by Response' dropdowns above each form's table to quickly filter who answered Going / Not Going or Acknowledged."
+        }
+      ]
+    },
     {
       "version": "2027.01.02-1",
       "date": "2 Jan 2027",

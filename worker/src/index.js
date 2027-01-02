@@ -761,9 +761,11 @@ function buildQuestionWhatsAppPayload(toPhone, form, studentName, session, qIdx,
   const header = `${notePrefix}*(${displayNum}/${maxTotal}) ${form.title}*\n_${form.sender_label} • For: ${studentName}_\n\n`;
   const helpHint = q.helpText ? `\n_${q.helpText}_` : '';
   const bodyText = `${header}${q.prompt}${helpHint}`.slice(0, 1020);
-  const options = Array.isArray(q.options) ? q.options : [];
+  const options = Array.isArray(q.options) && q.options.length
+    ? q.options
+    : (q.type === 'acknowledgement' ? ['Yes - I Acknowledge'] : []);
 
-  if ((q.type === 'buttons' || q.type === 'consent') && options.length > 0 && options.length <= 3) {
+  if ((q.type === 'buttons' || q.type === 'consent' || q.type === 'acknowledgement') && options.length > 0 && options.length <= 3) {
     return {
       to,
       type: 'interactive',
@@ -968,7 +970,7 @@ async function sendPastSubmittedFormsList(env, caregiverPhone, offset = 0, searc
   const pageRows = rows.slice(start, start + pageLimit);
 
   const listRows = pageRows.map((r) => {
-    const statusLabel = r.status === 'declined' ? 'Declined' : 'Completed';
+    const statusLabel = 'Completed';
     const dtStr = formatSgtShortDate(r.confirmed_at || r.updated_at);
     const descParts = [r.student_name, statusLabel, dtStr].filter(Boolean);
     return {
@@ -1106,6 +1108,8 @@ function evaluateConsentAndAlerts(questions, answers) {
       } else if (lowerTrim.includes('yes') || lowerTrim.includes('consent') || lowerTrim.includes('agree')) {
         consentOutcome = 'consented';
       }
+    } else if (q.type === 'acknowledgement') {
+      consentOutcome = 'consented';
     }
     if (q.flagOnValues && Array.isArray(q.flagOnValues)) {
       if (q.flagOnValues.some((fv) => lowerTrim.includes(String(fv).toLowerCase()))) {
@@ -2155,9 +2159,11 @@ async function handleCaregiverInbound(env, caregiverPhone, wamid, msg) {
 
   // Validate and extract answer based on question type
   let answerRecord = null;
-  const options = Array.isArray(currentQ.options) ? currentQ.options : [];
+  const options = Array.isArray(currentQ.options) && currentQ.options.length
+    ? currentQ.options
+    : (currentQ.type === 'acknowledgement' ? ['Yes - I Acknowledge'] : []);
 
-  if (currentQ.type === 'buttons' || currentQ.type === 'consent' || currentQ.type === 'list') {
+  if (currentQ.type === 'buttons' || currentQ.type === 'consent' || currentQ.type === 'acknowledgement' || currentQ.type === 'list') {
     if (payloadOptIdx >= 0 && options[payloadOptIdx] !== undefined) {
       const opt = options[payloadOptIdx];
       answerRecord = { label: String(opt.label || opt), value: String(opt.value || opt.label || opt) };
@@ -2364,7 +2370,8 @@ async function finalizeSession(env, sessionId, caregiverPhone, wamid) {
   const questions = safeJsonParse(session.questions_json, []);
   const answers = fillSkippedAnswersWithNA(questions, safeJsonParse(session.answers_json, {}));
   const evalRes = evaluateConsentAndAlerts(questions, answers);
-  const finalStatus = evalRes.consentOutcome === 'declined' ? 'declined' : 'completed';
+  // Every confirmed submission counts as 'completed'; specific answers (consent/decline/acknowledge) live in per-question columns & consent_outcome
+  const finalStatus = 'completed';
 
   const upd = await env.DB.prepare(
     `UPDATE sessions
@@ -2382,7 +2389,7 @@ async function finalizeSession(env, sessionId, caregiverPhone, wamid) {
     student_id: session.student_id,
     form_id: session.form_id,
     session_id: session.id,
-    action: finalStatus === 'declined' ? 'CONSENT_DECLINED_CONFIRMED' : 'CONSENT_CONFIRMED',
+    action: evalRes.consentOutcome === 'declined' ? 'CONSENT_DECLINED_CONFIRMED' : 'CONSENT_CONFIRMED',
     value_text: JSON.stringify(answers),
     file_sha256: session.file_sha256 || ''
   });
@@ -3942,8 +3949,9 @@ async function handleApi(request, env, ctx) {
     const lines = [headers.map(csvEsc).join(',')];
     for (const s of sessions || []) {
       const ans = safeJsonParse(s.answers_json, {});
+      const normalizedStatus = s.status === 'declined' ? 'completed' : s.status;
       const row = [
-        s.student_name, s.class_name, s.caregiver_name, s.caregiver_phone, s.status,
+        s.student_name, s.class_name, s.caregiver_name, s.caregiver_phone, normalizedStatus,
         s.consent_outcome, s.alert_summary, isoFromSec(s.confirmed_at), s.last_wamid,
         ...questions.map((q) => {
           const a = ans[q.id];

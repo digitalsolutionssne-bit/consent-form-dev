@@ -244,7 +244,7 @@ export async function renderFallbackFormView(container, token) {
           <div>
             <h1 class="text-base font-extrabold text-emerald-800 dark:text-emerald-300">Consent Recorded</h1>
             <p class="mt-0.5 text-xs text-slate-600 dark:text-neutral-300"><strong>${escapeHtml(form.title)}</strong> · ${escapeHtml(session.student_name)} (${escapeHtml(session.class_name)})</p>
-            <span class="mt-1.5 inline-block text-[10px] font-mono uppercase px-2 py-0.5 rounded-full bg-emerald-200/70 dark:bg-emerald-900 text-emerald-800 dark:text-emerald-200">${escapeHtml(session.status)}</span>
+            <span class="mt-1.5 inline-block text-[10px] font-mono uppercase px-2 py-0.5 rounded-full bg-emerald-200/70 dark:bg-emerald-900 text-emerald-800 dark:text-emerald-200">${escapeHtml(session.status === 'declined' ? 'completed' : session.status)}</span>
           </div>
           ${allQs.length ? `<div class="p-3 rounded-xl bg-slate-50 dark:bg-black border border-slate-200/80 dark:border-neutral-800">${ansListHtml}</div>` : ''}
           ${canEditExisting ? `
@@ -362,8 +362,10 @@ export async function renderFallbackFormView(container, token) {
     }
 
     const q = currentQ;
-    const opts = Array.isArray(q.options) ? q.options : [];
-    const isChoice = ['consent', 'buttons', 'list'].includes(q.type) && opts.length > 0;
+    const opts = Array.isArray(q.options) && q.options.length
+      ? q.options
+      : (q.type === 'acknowledgement' ? ['Yes - I Acknowledge'] : []);
+    const isChoice = ['consent', 'acknowledgement', 'buttons', 'list'].includes(q.type) && opts.length > 0;
     const prevVal = answers[q.id]?.label || answers[q.id]?.value || '';
 
     card.innerHTML = `
