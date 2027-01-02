@@ -31,7 +31,7 @@
   - Apps Script ID: `1sFQTtaPs_wa36uykyQst77pYBeooIuan2DOWO_m65n89fYtHiQNZqfM6`
   - Apps Script Deployment ID: `AKfycbzAitmUHJbBWpwwQVlJWZMQS6BUVbiWT7KNEls9ZlKQwcnx5yEcpDT8no3n6zuS7RGQ`
   - Apps Script Web App URL: `https://script.google.com/macros/s/AKfycbzAitmUHJbBWpwwQVlJWZMQS6BUVbiWT7KNEls9ZlKQwcnx5yEcpDT8no3n6zuS7RGQ/exec`
-  - Meta Developer App (`ConsentForm Prod`): App ID `1386625046828686`, Business Portfolio `Digital Solutions SNE` (`1710219857442104`), School Phone `+6586458897` (Metta School, pending OTP registration), Webhook `https://consent-form.digitalsolutionssne.workers.dev/webhook/whatsapp` verified & subscribed to `messages`
+  - Meta Developer App (`ConsentForm Prod`): App ID `1386625046828686`, Business Portfolio `Digital Solutions SNE` (`1710219857442104`), WABA `1809176753474916`, School Phone `+6586458897` (`Phone Number ID: 1535926656272908`, Display Name `Metta School` in review, crest uploaded), Webhook `https://consent-form.digitalsolutionssne.workers.dev/webhook/whatsapp` verified & subscribed to `messages`
   - `backend/config.js` must have `APP_ENV = "Prod"` and `worker/wrangler.toml` must target `consent-form` in the Prod repo.
 - After every change: push to Dev, deploy Dev Worker/D1 + Dev GAS + Dev GitHub Pages + Dev AI Studio, run live visible browser tests on **both Desktop (`1280×800`) and Mobile (`390×844`) viewports** against the live Dev URLs so the user can watch, resolve any visual/layout/functional issues observed on either viewport and retest, and **ALWAYS wait for explicit user verification and confirmation before pushing to Prod**.
 
